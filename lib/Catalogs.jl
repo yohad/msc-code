@@ -1,11 +1,12 @@
 module Catalogs
-export load_gas_data, load_matlab_catalogue, load_clump_catalogue
+export load_gas_data,
+	load_matlab_catalog, load_clump_catalog, clump_temperatures
 
 using DataFrames
 using Arrow
 using CSV
 
-function clump_temperatures(sim_id::Int, clump_id::Int)
+function clump_temperatures(sim_id::Int)
 	filepath = joinpath(
 		"data",
 		"vela_$(lpad(sim_id, 2, "0"))",
@@ -23,7 +24,7 @@ function load_gas_data(sim_id::Int, aexp::Float64)
 	return DataFrame(Arrow.Table(filepath))
 end
 
-function load_disc_catalogue(sim_id::Integer)
+function load_disc_catalog(sim_id::Integer)
 	base_path = "/sci/home/nmandelker/VELA_PT_files/gen3/thin/analysis/galaxy_inputs"
 	sim_dir = "VELA_v2_$(lpad(sim_id, 2, '0'))"
 	catalog_path =
@@ -31,7 +32,7 @@ function load_disc_catalogue(sim_id::Integer)
 			base_path,
 			sim_dir,
 			sim_dir,
-			"galaxy_catalogue",
+			"galaxy_catalog",
 			"Nir_disc_cat.txt",
 		)
 
@@ -55,7 +56,7 @@ function load_disc_catalogue(sim_id::Integer)
 	return df
 end
 
-function load_clump_catalogue(sim_id::Int, aexp::Float64)
+function load_clump_catalog(sim_id::Int, aexp::Float64)
 	base_path = "/sci/archive/dekel/lab_share/VELA/gen3/thin/analysis/clump_finder_test"
 	sim_dir = "VELA_v2_$(lpad(sim_id, 2, '0'))_thresh_10_wide_FWHM_2.50"
 	catalog_path =
@@ -99,7 +100,7 @@ function load_clump_catalogue(sim_id::Int, aexp::Float64)
 	return df
 end
 
-function load_matlab_catalogue(sim_id::Integer)
+function load_matlab_catalog(sim_id::Integer)
 	base_path = "/sci/home/nmandelker/VELA_PT_files/gen3/thin/analysis/clump_finder_test"
 	sim_dir = "VELA_v2_$(lpad(sim_id, 2, '0'))_thresh_10_wide_FWHM_2.50"
 	catalog_path =

@@ -5,9 +5,6 @@ using Comonicon: @main
 include("../lib/Catalogs.jl")
 using .Catalogs
 
-using Logging
-
-
 
 # Load Gas Data for clumps
 function clump_temperature(df, sim_id::Int, aexp::Float64)
@@ -20,7 +17,7 @@ function clump_temperature(df, sim_id::Int, aexp::Float64)
 	N = size(df, 1)
 	mass_weighted = Vector{Union{Missing, Float64}}(undef, N)
 	volume_weighted = Vector{Union{Missing, Float64}}(undef, N)
-	clump_data = load_clump_catalogue(sim_id, aexp)
+	clump_data = load_clump_catalog(sim_id, aexp)
 	for (i, row) in enumerate(eachrow(df))
 		id = row[:id]
 		clump_row = clump_data[clump_data.id .== id, :]
@@ -57,38 +54,40 @@ end
 
 @main function main(sim_id::Int = 7)
 	# Find the clumps
-	matlab = load_matlab_catalogue(sim_id)
-	matlab = matlab[matlab.id .== 5494, :]
+	matlab = load_matlab_catalog(sim_id)
 	matlab_per_id = groupby(matlab, :id)
 	matlab_long_lived = filter(g -> nrow(g) > 1, matlab_per_id)
 	matlab_max_SFR = combine(matlab_long_lived) do sdf
 		sdf[argmax(sdf.SFR), :]
 	end
 
-	# Because loading is a bit slow we group the clumps per redshift to only load the data once
-	clumps_per_z = groupby(matlab_max_SFR, :z)
+	n = size(matlab_max_SFR, 1)
 	results = DataFrame(
-		id = Int[],
-		temperature_mass = Union{Missing, Float64}[],
-		temperature_volume = Union{Missing, Float64}[],
+		id = Vector{Union{Missing, Int}}(missing, n),
+		temperature_mass = Vector{Union{Missing, Float64}}(missing, n),
+		temperature_volume = Vector{Union{Missing, Float64}}(missing, n),
+		aexp = Vector{Union{Missing, Float64}}(missing, n),
 	)
 
+	# Because loading is a bit slow we group the clumps per redshift to only load the data once
+	i = 1
+	clumps_per_z = groupby(matlab_max_SFR, :z)
 	for sdf in clumps_per_z
+		nrows = size(sdf, 1)
 		aexp = 1/(sdf[1, :z] + 1)
-		@info "aₑₓₚ= $aexp"
+		println(out, "aₑₓₚ= $(round(aexp, sigdigits=4)) [$i/$n]")
 		# sdf is subgroup with multiple clumps
 		mass_weighted, volume_weighted =
 			clump_temperature(sdf, sim_id, aexp)  # replace 0.5f0 with your aexp
 
 		# The order of clumps in sdf corresponds to mass_weighted, volume_weighted
 		# Create a DataFrame with id, temperature_mass, temperature_volume
-		append!(
-			results,
-			DataFrame(
-				id = sdf.id,
-				temperature_mass = mass_weighted,
-				temperature_volume = volume_weighted,
-			),
+
+		results[i:(i+nrows-1), :] = DataFrame(
+			id = sdf.id,
+			temperature_mass = mass_weighted,
+			temperature_volume = volume_weighted,
+			aexp = fill(round(aexp, sigdigits = 4), nrows),
 		)
 	end
 
