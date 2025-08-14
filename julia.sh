@@ -1,6 +1,6 @@
 #!/bin/zsh
-#SBATCH --job-name=yohad-F2A
-#SBATCH --output=output.txt
+#SBATCH --job-name=yohad-julia
+#SBATCH --output=output/output_%j.txt
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=8
 #SBATCH --time=24:00:00
@@ -10,4 +10,4 @@
 
 echo $(which julia)
 echo $(pwd)
-julia --color=yes apps/Fortran2Arrow.jl $1
+julia --color=yes $1 $2

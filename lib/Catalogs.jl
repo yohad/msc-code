@@ -1,9 +1,27 @@
+module Catalogs
+export load_gas_data, load_matlab_catalogue, load_clump_catalogue
+
 using DataFrames
-using Glob
-using FortranFiles
-using ProgressBars
-using Printf
+using Arrow
 using CSV
+
+function clump_temperatures(sim_id::Int, clump_id::Int)
+	filepath = joinpath(
+		"data",
+		"vela_$(lpad(sim_id, 2, "0"))",
+		"clump_temperatures.csv",
+	)
+	return DataFrame(CSV.File(filepath))
+end
+
+function load_gas_data(sim_id::Int, aexp::Float64)
+	dirpath = joinpath("cache", "vela_$(lpad(sim_id, 2, "0"))", "gas")
+	files = readdir(dirpath)
+	aexp_range = [parse(Float64, f[1:6]) for f in files]
+	aexp = aexp_range[argmin(abs.(aexp_range .- aexp))]
+	filepath = joinpath(dirpath, "$(rpad(aexp, 6, "0")).arrow")
+	return DataFrame(Arrow.Table(filepath))
+end
 
 function load_disc_catalogue(sim_id::Integer)
 	base_path = "/sci/home/nmandelker/VELA_PT_files/gen3/thin/analysis/galaxy_inputs"
@@ -116,4 +134,4 @@ function load_matlab_catalogue(sim_id::Integer)
 	return df
 end
 
-
+end
