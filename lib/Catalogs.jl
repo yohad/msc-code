@@ -1,6 +1,10 @@
 module Catalogs
-export load_gas_data,
-	load_matlab_catalog, load_clump_catalog, clump_temperatures
+export
+	load_gas_data,
+	load_star_data,
+	load_matlab_catalog,
+	load_clump_catalog,
+	clump_temperatures
 
 using DataFrames
 using Arrow
@@ -16,7 +20,15 @@ function clump_temperatures(sim_id::Int)
 end
 
 function load_gas_data(sim_id::Int, aexp::Float64)
-	dirpath = joinpath("cache", "vela_$(lpad(sim_id, 2, "0"))", "gas")
+	return load_arrow_data(sim_id, aexp, "gas")
+end
+
+function load_star_data(sim_id::Int, aexp::Float64)
+	return load_arrow_data(sim_id, aexp, "star")
+end
+
+function load_arrow_data(sim_id::Int, aexp::Float64, type::String)
+	dirpath = joinpath("cache", "vela_$(lpad(sim_id, 2, "0"))", type)
 	files = readdir(dirpath)
 	aexp_range = [parse(Float64, f[1:6]) for f in files]
 	aexp = aexp_range[argmin(abs.(aexp_range .- aexp))]
