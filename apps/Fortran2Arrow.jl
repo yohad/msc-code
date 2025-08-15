@@ -86,6 +86,18 @@ function PT_gas_path(sim_id::Integer, aexp::Float64)
 	return find_best_aexp_filepath(data_dir, "GZ", aexp)
 end
 
+function load_gas_data(sim_id::Integer, aexp::Float64)
+	filepath = PT_gas_path(sim_id, aexp)
+
+	rows = reinterpret(GasData, read(filepath))
+	df = DataFrame(rows)
+
+	bswap_df(df)
+	select!(df, Not([:padding_1, :padding_2]))
+
+	return df
+end
+
 function load_star_data(sim_id::Integer, aexp::Float64)
 	filepath = PT_star_path(sim_id, aexp)
 
@@ -93,6 +105,7 @@ function load_star_data(sim_id::Integer, aexp::Float64)
 	df = DataFrame(rows)
 
 	bswap_df(df)
+	select!(df, Not([:padding_1, :padding_2]))
 
 	return df
 end
@@ -114,17 +127,6 @@ function bswap_df(df::DataFrame)
 	end
 end
 
-function load_gas_data(sim_id::Integer, aexp::Float64)
-	filepath = PT_gas_path(sim_id, aexp)
-
-	rows = reinterpret(GasData, read(filepath))
-	df = DataFrame(rows)
-
-	bswap_df(df)
-	select!(df, Not([:padding_1, :padding_2]))
-
-	return df
-end
 
 
 @main function main(sim_id::Int = 7)
