@@ -4,7 +4,8 @@ export
 	load_star_data,
 	load_matlab_catalog,
 	load_clump_catalog,
-	clump_temperatures
+	clump_temperatures,
+	get_aexp_range
 
 using DataFrames
 using Arrow
@@ -25,6 +26,13 @@ end
 
 function load_star_data(sim_id::Int, aexp::Float64)
 	return load_arrow_data(sim_id, aexp, "star")
+end
+
+function get_aexp_range(sim_id::Int, type::String)
+	dirpath = joinpath("cache", "vela_$(lpad(sim_id, 2, "0"))", type)
+	files = readdir(dirpath)
+	aexp_range = [parse(Float64, f[1:6]) for f in files]
+	return aexp_range
 end
 
 function load_arrow_data(sim_id::Int, aexp::Float64, type::String)
@@ -50,11 +58,9 @@ function load_disc_catalog(sim_id::Integer)
 
 	colnames =
 		["aexp", "x", "y", "z", "vx", "vy", "vz", "Lx", "Ly", "Lz", "L",
-			"radius", "height",
-			"gas_mass", "cold_gas_mass", "stellar_mass",
-			"ex_situ_stars_mass",
-			"darkmatter_mass", "SFR", "stellar_agte",
-			"gas_phase_metallicity",
+			"radius", "height", "gas_mass", "cold_gas_mass",
+			"stellar_mass", "ex_situ_stars_mass", "darkmatter_mass", "SFR",
+			"stellar_age", "gas_phase_metallicity",
 			"stellar_phase_metallicity",
 		]
 	df = CSV.read(
