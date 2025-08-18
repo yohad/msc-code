@@ -111,7 +111,7 @@ function load_star_data(sim_id::Integer, aexp::Float64)
 end
 
 function bswap_df(df::DataFrame)
-	for name in names(df)
+	@threads for name in names(df)
 		col = df[!, name]
 		T = eltype(col)
 
@@ -164,5 +164,4 @@ end
 		local df = load_star_data(sim_id, aexp)
 		Arrow.write(filepath, df)
 	end
-
 end
