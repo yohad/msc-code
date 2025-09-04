@@ -1,8 +1,13 @@
+module CFE
+export cfe
+
 using Unitful
 using UnitfulAstro
 using PhysicalConstants.CODATA2022
 using Roots
 using Integrals
+
+const SurfaceDensity = Quantity{<:Any, Unitful.𝐌*Unitful.𝐋^-2}
 
 m_H = ProtonMass
 G = Unitful.G
@@ -25,26 +30,27 @@ function sfe(
 	# Calculate feedback sfe
 	ϕ_fb = 0.16u"cm^2/s^3"
 	t_fb =
-		t_sn / 2 * (1 + sqrt(1+4σ_g^2 * t_ff / (ϕ_fb * sSFR_ff * t_sn^2 * x)))
+		t_sn / 2 *
+		(1 + sqrt(1+4σ_g^2 * t_ff / (ϕ_fb * sSFR_ff * t_sn^2 * x)))
 
-	e_fb = (sSFR_ff / t_ff * t_fb)
+	e_fb = ustrip(NoUnits, sSFR_ff / t_ff * t_fb)
 
 	# Calculate radiation sfe
 	ϕ_trap = 0.2
 	κ_0 = 2.4e-5u"m^2/kg/K^2"
 	ψ = 0.3u"m^2/s^3"
 	ϕ_P = 3
-	Σ_g = np.sqrt(2ρ_g * σ_g^2 / (π * G * ϕ_P))
+	Σ_g = sqrt(2ρ_g * σ_g^2 / (π * G * ϕ_P))
 	Σ_g = max(Σ_g, 100u"Msun/pc^2")
-	e_rad =
+	e_rad = ustrip(NoUnits,
 		2 * σ_SB / ϕ_trap / κ_0^2 / ψ / Σ_g^3 *
-		sqrt(1 + 2π * c * G * ϕ_trap * κ_0^2 * Σ_g^4 / sigma_SB) - 1
+		sqrt(1 + 2π * c * G * ϕ_trap * κ_0^2 * Σ_g^4 / σ_SB) - 1)
 
 	# Calculate linearly increasing sfe
-	e_inc = (sSFR_ff / t_ff * t_view).to("1")
+	e_inc = ustrip(NoUnits, sSFR_ff / t_ff * t_view)
 
 	# return the smallest sfe
-	e = min([e_core, e_inc, e_fb, e_rad])
+	e = min(e_core, e_inc, e_fb, e_rad)
 	return e
 end
 
@@ -53,10 +59,10 @@ function freefall_time(ρ::Unitful.Density)
 end
 
 function dpdx(M::Float64, b::Float64)
-	σ_ρ2 = log(1 + 3b^2 * M^2)
+	σ_ρ2 = ustrip(NoUnits, log(1 + 3b^2 * M^2))
 	mean_lnx = -σ_ρ2 / 2
 	func(x) =
-		exp(-((log(x) - mean_lnx)^2) / 2 / σ_ρ2) / np.sqrt(2π * σ_ρ2) / x
+		exp(-((log(x) - mean_lnx)^2) / 2 / σ_ρ2) / sqrt(2π * σ_ρ2) / x
 	return func
 end
 
@@ -67,7 +73,7 @@ end
 function cce_cutoff(
 	alpha_vir::Float64,
 	σ_g::Unitful.Velocity,
-	Σ_GMC::typeof(u"Msun/pc^2"),
+	Σ_GMC::SurfaceDensity,
 	ρ::Unitful.Density,
 )
 	f = 0.7
@@ -93,25 +99,44 @@ function cfe(
 	b::Float64 = 0.5,
 	ϵ_core::Float64 = 0.5,
 	t_sn::Unitful.Time = 3u"Myr",
-	gamma::Float64 = 5/3)
-
+	gamma::Float64 = 5/3,
+)
 	total_mass = gas_mass + stellar_mass
 	σ_g = sqrt(alpha_vir * G * total_mass / 5 / radius)
 
 	ρ = 3 * gas_mass / (4π * radius^3)
 	cs = sqrt(gamma * k_B * T / m_H)
-	M = σ_g / cs
+	M = ustrip(Unitful.NoUnits, σ_g / cs)
 
-	P = ρ * σ_g^2
-
-	sSFR_ff = sSFR * freefall_time(ρ)
+	sSFRff = ustrip(Unitful.NoUnits, sSFR * freefall_time(ρ))
 	pdf = dpdx(M, b)
-	ϵ(x) = sfe(x, σ_g, ρ, t_sn, sSFR_ff, ϵ_core, t_view)
-	γ(x) = ϵ(x) / ϵ_core
+	ϵ_loc(x) = sfe(x, σ_g, ρ, t_sn, sSFRff, ϵ_core, t_view)
+	γ(x) = ϵ_loc(x) / ϵ_core
 
-	limits = (0, Inf)
-	f(x) = ϵ(x) * x * pdf(x)
-	prob = IntegralProblem(f, limits)
-	sol = solve(prob, HCubatureJL())
-	return sol
+	ϵ = solve(
+		IntegralProblem((x, p) -> ϵ_loc(x) * x * pdf(x), (0, Inf)),
+		HCubatureJL(),
+	).u
+
+	β = solve(
+		IntegralProblem((x, _) -> γ(x) * ϵ_loc(x) * x * pdf(x), (0, Inf)),
+		HCubatureJL(),
+	).u
+
+	Σ_g = gas_mass / (4π * radius^2)
+	x_cce = cce_cutoff(alpha_vir, σ_g, Σ_g, ρ)
+	β_cce = solve(
+		IntegralProblem(
+			(x, _) -> γ(x) * ϵ_loc(x) * x * pdf(x),
+			(x_cce, Inf),
+		),
+		HCubatureJL(),
+	).u
+
+	f_bound = β / ϵ
+	f_cce = β_cce / β
+	Γ = f_bound * f_cce
+
+	return ϵ, f_bound, f_cce, Γ
+end
 end
