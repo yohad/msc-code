@@ -1,4 +1,4 @@
-using ProgressBars
+using ProgressMeter
 using CSV
 using DataFrames
 using Comonicon: @main
@@ -7,18 +7,18 @@ using .Catalogs
 
 
 # Load Gas Data for clumps
-function clump_temperature(df, sim_id::Int, aexp::Float64)
+function clump_temperature(clumps, sim_id::Int, aexp::Float64)
 	gas_data = load_gas_data(sim_id, aexp)
 	gas_position = Matrix(gas_data[!, [:x, :y, :z]])
 	gas_temperature = Matrix(gas_data[!, [:temperature]])
 	gas_density = Matrix(gas_data[!, [:density]])
 	gas_size = Matrix(gas_data[!, [:cell_size]])
 
-	N = size(df, 1)
+	N = size(clumps, 1)
 	mass_weighted = Vector{Union{Missing, Float64}}(undef, N)
 	volume_weighted = Vector{Union{Missing, Float64}}(undef, N)
 	clump_data = load_clump_catalog(sim_id, aexp)
-	for (i, row) in enumerate(eachrow(df))
+	for (i, row) in enumerate(eachrow(clumps))
 		id = row[:id]
 		clump_row = clump_data[clump_data.id .== id, :]
 		clump_position = Matrix(clump_row[!, [:x, :y, :z]])
@@ -54,13 +54,15 @@ end
 
 @main function main(sim_id::Int = 7)
 	# Find the clumps
+	filepath =
+		joinpath("data", "vela_$(lpad(sim_id, 2, "0"))", "long_lived.csv")
+	long_lived = DataFrame(CSV.File(filepath))
+
 	matlab = load_matlab_catalog(sim_id)
-	matlab_per_id = groupby(matlab, :id)
-	matlab_long_lived = filter(g -> nrow(g) > 1, matlab_per_id)
-	matlab_max_SFR = combine(matlab_long_lived) do sdf
+	matlab_long_lived = filter(row -> row.id ∈ long_lived.id, matlab)
+	matlab_max_SFR = combine(groupby(matlab_long_lived, :id)) do sdf
 		sdf[argmax(sdf.SFR), :]
 	end
-
 	n = size(matlab_max_SFR, 1)
 	results = DataFrame(
 		id = Vector{Union{Missing, Int}}(missing, n),
@@ -72,13 +74,12 @@ end
 	# Because loading is a bit slow we group the clumps per redshift to only load the data once
 	i = 1
 	clumps_per_z = groupby(matlab_max_SFR, :z)
-	for sdf in clumps_per_z
+	@showprogress for sdf in clumps_per_z
 		nrows = size(sdf, 1)
 		aexp = 1/(sdf[1, :z] + 1)
-		println(out, "aₑₓₚ= $(round(aexp, sigdigits=4)) [$i/$n]")
 		# sdf is subgroup with multiple clumps
 		mass_weighted, volume_weighted =
-			clump_temperature(sdf, sim_id, aexp)  # replace 0.5f0 with your aexp
+			clump_temperature(sdf, sim_id, aexp)
 
 		# The order of clumps in sdf corresponds to mass_weighted, volume_weighted
 		# Create a DataFrame with id, temperature_mass, temperature_volume
@@ -89,6 +90,8 @@ end
 			temperature_volume = volume_weighted,
 			aexp = fill(round(aexp, sigdigits = 4), nrows),
 		)
+
+		i += nrows
 	end
 
 	# Drop hot gas clumps
