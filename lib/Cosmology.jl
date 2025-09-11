@@ -1,7 +1,5 @@
 module Cosmology
-export z2t,
-	t2z,
-	freefall_time
+export z2t, t2z, freefall_time
 
 using Unitful
 using UnitfulAstro
@@ -19,7 +17,7 @@ end
 
 function t2z(t::Unitful.Time)
 	t = ustrip(u"Gyr", t)
-	z = ustrip(t / 0.95)^(-2/3) * 7 - 1
+	z = t / 0.95^(-2/3) * 7 - 1
 	return z
 end
 end

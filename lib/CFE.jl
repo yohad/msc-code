@@ -73,7 +73,7 @@ end
 function cce_cutoff(
 	alpha_vir::Float64,
 	σ_g::Unitful.Velocity,
-	Σ_GMC::SurfaceDensity,
+	Σ_g::SurfaceDensity,
 	ρ::Unitful.Density,
 )
 	f = 0.7
@@ -81,7 +81,7 @@ function cce_cutoff(
 	ϕ_sh = 2.8
 	function func(x::Float64)
 		t_cce = freefall_time(ρ * x)
-		return sqrt(π/2) * 124 * f * g * ϕ_sh * Σ_GMC * t_cce * G / σ_g *
+		return sqrt(π/2) * 124 * f * g * ϕ_sh * Σ_g * t_cce * G / σ_g *
 			   ϕ_ad(x, alpha_vir) - x
 	end
 
@@ -136,7 +136,6 @@ function cfe(
 	f_bound = β / ϵ
 	f_cce = β_cce / β
 	Γ = f_bound * f_cce
-
 	return ϵ, f_bound, f_cce, Γ
 end
 end

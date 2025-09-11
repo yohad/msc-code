@@ -3,6 +3,7 @@ export
 	load_gas_data,
 	load_star_data,
 	load_matlab_catalog,
+	load_disc_catalog,
 	load_clump_catalog,
 	clump_temperatures,
 	get_aexp_range
@@ -45,14 +46,14 @@ function load_arrow_data(sim_id::Int, aexp::Float64, type::String)
 end
 
 function load_disc_catalog(sim_id::Integer)
-	base_path = "/sci/home/nmandelker/VELA_PT_files/gen3/thin/analysis/galaxy_inputs"
+	base_path = "/sci/archive/dekel/lab_share/VELA/gen3/thin/analysis/galaxy_inputs"
 	sim_dir = "VELA_v2_$(lpad(sim_id, 2, '0'))"
 	catalog_path =
 		joinpath(
 			base_path,
 			sim_dir,
 			sim_dir,
-			"galaxy_catalog",
+			"galaxy_catalogue",
 			"Nir_disc_cat.txt",
 		)
 
