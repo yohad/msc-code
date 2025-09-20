@@ -11,6 +11,9 @@ using .Catalogs
 include("../lib/CFE.jl")
 using .CFE
 
+include("../lib/Cosmology.jl")
+using .Cosmology
+
 sim_id = 7
 filepath = joinpath(
 	"data",
@@ -38,12 +41,37 @@ end
 df.sfe = Vector{Float64}(undef, nrow(df))
 df.f_bound = Vector{Float64}(undef, nrow(df))
 df.f_cce = Vector{Float64}(undef, nrow(df))
-df.Gamma = Vector{Float64}(undef, nrow(df))
+df.CFE = Vector{Float64}(undef, nrow(df))
 
-p = Progress(nrow(df))
-@threads for row in eachrow(df)
-	next!(p)
-	row[[:sfe, :f_bound, :f_cce, :Gamma]] =
+
+
+for row in eachrow(df)
+	sdf = matlab[matlab.id .== row.id, :]
+
+	peak_ind = argmax(sdf.SFR)
+	peak_row = sdf[peak_ind, :]
+
+	start_ind = peak_ind
+	while start_ind >= 2
+		current = sdf[start_ind, :]
+		if current.SFR < 0.5*peak_row.SFR
+			break
+		end
+		start_ind -= 1
+	end
+
+	end_ind = peak_ind
+	while end_ind <= nrow(sdf) - 1
+		current = sdf[end_ind, :]
+		if current.SFR < 0.5*peak_row.SFR
+			break
+		end
+		end_ind += 1
+	end
+	peak_region = sdf[start_ind:end_ind, :]
+	t_view = z2t(minimum(peak_region.z)) - z2t(maximum(peak_region.z))
+
+	row[[:sfe, :f_bound, :f_cce, :CFE]] =
 		cfe(
 			row.temperature_mass,
 			row.alpha,
@@ -51,7 +79,11 @@ p = Progress(nrow(df))
 			row.stellar_mass,
 			row.radius,
 			row.sSFR,
+			t_view,
 		)
 end
 
-CSV.write("data/vela_07/cfe.csv", df)
+CSV.write(
+	"data/vela_07/cfe.csv",
+	df[!, [:id, :sfe, :f_bound, :f_cce, :CFE]],
+)

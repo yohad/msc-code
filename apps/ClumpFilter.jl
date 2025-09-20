@@ -28,10 +28,11 @@ df = combine(groupby(matlab, :id)) do sdf
 		tff = sum(sdf.tff .* sdf.mass) / sum(sdf.mass),
 		lifetime = uconvert(u"Myr", lifetime),
 		mass = maximum(sdf.mass),
+		SFR = maximum(sdf.SFR),
 	)
 end
 
-long_lived = filter(row -> row.lifetime > row.tff, df)
+long_lived = filter(row -> (row.lifetime > row.tff) & (row.SFR > 0), df)
 
 filepath =
 	joinpath("data", "vela_$(lpad(sim_id, 2, "0"))", "long_lived.csv")
