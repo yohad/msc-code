@@ -1,5 +1,11 @@
+module Tides
+export tidal_tensor
 include("../lib/Catalogs.jl")
 using .Catalogs
+
+include("../lib/SpiralIndices.jl")
+using .SpiralIndices
+
 using DataFrames
 using ProgressMeter
 using LinearAlgebra
@@ -10,11 +16,61 @@ function locate_cell(point, cells)
 		dx = abs(xcol[i] - point[1])
 		dy = abs(ycol[i] - point[2])
 		dz = abs(zcol[i] - point[3])
-		if max(dx, dy, dz) < sizecol[i] / 2000
-			return cells[i, :]
+		if max(dx, dy, dz) <= (sizecol[i] / 2000 * 1.001)
+			return i, cells[i, :]
 		end
 	end
+	println('\n', point)
 	return missing
+end
+
+function tidal_tensor(point, gas)
+	ind, center = locate_cell(point, gas)
+	center_pos = [center.x, center.y, center.z]
+	h = center.cell_size / 1000
+	m = minimum(gas.cell_size) / 1000
+	d = Int(h/m)
+	L = d * 5
+	grid = zeros(Int, L, L, L)
+
+	box_bot = center_pos .- 2.5h
+	box_top = center_pos .+ 2.5h
+	for i in SpiralIndex(ind, nrow(gas))
+		row = gas[i, :]
+		row_h = row.cell_size / 1000
+		row_pos = [row.x, row.y, row.z]
+		row_bot = row_pos .- row_h / 2
+		row_top = row_pos .+ row_h / 2
+
+		b = max.(row_bot, box_bot)
+		t = min.(row_top, box_top)
+		v = prod(t .- b)
+
+		if v <= 0
+			continue
+		end
+
+		(i0, j0, k0) = Int.(round.((b - box_bot) / m) .+ 1)
+		(i1, j1, k1) = Int.(round.((t - box_bot) / m))
+
+		grid[i0:i1, j0:j1, k0:k1] .= i
+
+		if !any(grid .== 0)
+			break
+		end
+	end
+
+	pot_grid = Array{Float64}(undef, 5, 5, 5)
+	coords = 1:5
+	for i in coords, j in coords, k in coords
+		cell_idx = grid[i:(i+d-1), j:(j+d-1), k:(k+d-1)]
+		cells = gas[reshape(cell_idx, d^3), :]
+		mass = cells.density .* m^3
+		pot_grid[i, j, k] = sum(mass .* cells.potential) / sum(mass)
+	end
+
+	t = hessian(pot_grid, h)
+	return t
 end
 
 function hessian(grid_0, h)
@@ -36,24 +92,4 @@ function hessian(grid_0, h)
 	return grid_2
 end
 
-function tidal_tensor(point, gas)
-	center = locate_cell(point, gas)
-	center_pos = [center.x, center.y, center.z]
-	h = center.cell_size / 1000
-
-	grid = Array{Float64}(undef, 5, 5, 5)
-	for i in 1:5, j in 1:5, k in 1:5
-		v = [i-3, j-3, k-3]
-		pos = v * center.cell_size / 1000 + center_pos
-		row = locate_cell(pos, gas)
-		grid[i, j, k] = row.potential
-	end
-	tidal = hessian(grid, h)
-	return tidal
 end
-
-
-gas = load_gas_data(7, 0.4)
-point = [1, 1, 0]
-tidal = tidal_tensor(point, gas)
-eig = eigvals(tidal)
