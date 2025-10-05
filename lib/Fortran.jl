@@ -8,7 +8,7 @@ using StructArrays
 
 struct StarData
 	padding_1::Float32
-	id::Int32
+	id::UInt32
 	x::Float64
 	y::Float64
 	z::Float64
