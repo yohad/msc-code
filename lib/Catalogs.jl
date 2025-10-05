@@ -6,7 +6,8 @@ export
 	load_disc_catalog,
 	load_clump_catalog,
 	clump_temperatures,
-	get_aexp_range
+	get_aexp_range,
+	load_clump_stars
 
 using DataFrames
 using Arrow
@@ -33,7 +34,7 @@ function get_aexp_range(sim_id::Int, type::String)
 	dirpath = joinpath("cache", "vela_$(lpad(sim_id, 2, "0"))", type)
 	files = readdir(dirpath)
 	aexp_range = [parse(Float64, f[1:6]) for f in files]
-	return aexp_range
+	return sort(aexp_range)
 end
 
 function load_arrow_data(sim_id::Int, aexp::Float64, type::String)
@@ -71,6 +72,52 @@ function load_disc_catalog(sim_id::Integer)
 		ignorerepeated = true,
 		header = colnames,
 		skipto = 2,
+	)
+	return df
+end
+
+function clump_stars_filepath(sim_id, aexp, clump_id)
+	base_path = "/sci/archive/dekel/lab_share/VELA/gen3/thin/analysis/clump_finder_test/"
+	sim_dir = "VELA_v2_$(lpad(sim_id, 2, '0'))_thresh_10_wide_FWHM_2.50"
+	catalog_folder = joinpath(base_path, sim_dir, sim_dir, "clump_stars")
+
+	clumps_files =
+		filter(
+			name -> occursin("clump$(lpad(clump_id, 5, "0"))", name),
+			readdir(catalog_folder),
+		)
+	aexp_range = [parse(Float64, s[2:7]) for s in clumps_files]
+	filename = clumps_files[argmin(abs.(aexp_range .- aexp))]
+	filepath = joinpath(catalog_folder, filename)
+
+
+	return filepath
+end
+function load_clump_stars(sim_id, aexp, clump_id)
+	filepath = clump_stars_filepath(sim_id, aexp, clump_id)
+	colnames = [
+		"index",
+		"star_id",
+		"insitu",
+		"x",
+		"y",
+		"z",
+		"vx",
+		"vy",
+		"vz",
+		"mass",
+		"initial_mass",
+		"age",
+		"SNII",
+	]
+	df = DataFrame(
+		CSV.File(
+			filepath;
+			header = colnames,
+			delim = ' ',
+			ignorerepeated = true,
+			skipto = 2,
+		),
 	)
 	return df
 end
