@@ -17,7 +17,7 @@ end
 
 function t2z(t::Unitful.Time)
 	t = ustrip(u"Gyr", t)
-	z = t / 0.95^(-2/3) * 7 - 1
+	z = (t / 0.95)^(-2/3) * 7 - 1
 	return z
 end
 end
