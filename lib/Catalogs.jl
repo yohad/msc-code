@@ -30,8 +30,12 @@ function load_star_data(sim_id::Int, aexp::Float64)
 	return load_arrow_data(sim_id, aexp, "star")
 end
 
-function get_aexp_range(sim_id::Int, type::String)
-	dirpath = joinpath("cache", "vela_$(lpad(sim_id, 2, "0"))", type)
+function load_dm_data(sim_id::Int, aexp::Float64)
+	return load_arrow_data(sim_id, aexp, "dm")
+end
+
+function get_aexp_range(sim_id::Int)
+	dirpath = joinpath("cache", "vela_$(lpad(sim_id, 2, "0"))", "gas") #aexp is the same for all folders
 	files = readdir(dirpath)
 	aexp_range = [parse(Float64, f[1:6]) for f in files]
 	return sort(aexp_range)

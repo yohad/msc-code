@@ -1,5 +1,5 @@
 module Fortran
-export load_fortran_gas, load_fortran_star, get_aexp_list
+export load_fortran_gas, load_fortran_star, load_fortran_dm, get_aexp_list
 
 using Printf
 using Base.Threads
@@ -40,6 +40,19 @@ struct GasData
 	padding_2::Float32
 end
 
+struct DMData
+	padding_1::Float32
+	id::UInt32
+	x::Float64
+	y::Float64
+	z::Float64
+	vx::Float64
+	vy::Float64
+	vz::Float64
+	mass::Float64
+	padding_2::Float32
+end
+
 function get_aexp_list(sim_id::Integer)
 	base_path = "/sci/home/nmandelker/VELA_PT_files/gen3/thin/analysis/clump_finder_test"
 	sim_dir = "VELA_v2_$(lpad(sim_id, 2, '0'))_thresh_10_wide_FWHM_2.50"
@@ -63,12 +76,23 @@ function get_aexp_list(sim_id::Integer)
 	return sort(aexp_list)
 end
 
+function PT_dm_path(sim_id::Integer, aexp::Float64)
+	return PT_gen_path(sim_id, aexp, "_D")
+end
+
 function PT_star_path(sim_id::Integer, aexp::Float64)
-	PT_GAS_DATA = "/sci/home/nmandelker/VELA_PT_files/gen3/thin/PT"
+	return PT_gen_path(sim_id, aexp, "SZ")
+end
+
+function PT_gas_path(sim_id::Integer, aexp::Float64)
+	return PT_gen_path(sim_id, aexp, "GZ")
+end
+
+function PT_gen_path(sim_id, aexp, type)
+	PT_GAS_DATA = "/sci/archive/dekel/lab_share/VELA/gen3/thin/PT"
 	sim_dir = @sprintf "VELA_v2_%02d" sim_id
 	data_dir = joinpath(PT_GAS_DATA, sim_dir, sim_dir)
-
-	return find_best_aexp_filepath(data_dir, "SZ", aexp)
+	return find_best_aexp_filepath(data_dir, type, aexp)
 end
 
 function find_best_aexp_filepath(dir, pattern, aexp_req)
@@ -79,13 +103,6 @@ function find_best_aexp_filepath(dir, pattern, aexp_req)
 	filepath =
 		files[findfirst(s -> occursin("a$(rpad(aexp, 6, "0"))", s), files)]
 	return filepath
-end
-
-function PT_gas_path(sim_id::Integer, aexp::Float64)
-	PT_GAS_DATA = "/sci/archive/dekel/lab_share/VELA/gen3/thin/PT"
-	sim_dir = @sprintf "VELA_v2_%02d" sim_id
-	data_dir = joinpath(PT_GAS_DATA, sim_dir, sim_dir)
-	return find_best_aexp_filepath(data_dir, "GZ", aexp)
 end
 
 function load_fortran_gas(sim_id::Integer, aexp::Float64)
@@ -115,9 +132,34 @@ function load_fortran_star(sim_id::Integer, aexp::Float64)
 	return fix_PT_data(sa)
 end
 
+function load_fortran_dm(sim_id::Integer, aexp::Float64)
+	filepath = PT_dm_path(sim_id, aexp)
+	raw = read(filepath)
+	N = length(raw) ÷ 68
+	data = reshape(raw, 68, N)
+
+	dm_id = reinterpret(UInt32, reshape(data[8:-1:5, :], :))
+	x = reinterpret(Float64, reshape(data[16:-1:9, :], :))
+	y = reinterpret(Float64, reshape(data[24:-1:17, :], :))
+	z = reinterpret(Float64, reshape(data[32:-1:25, :], :))
+	vx = reinterpret(Float64, reshape(data[40:-1:33, :], :))
+	vy = reinterpret(Float64, reshape(data[48:-1:41, :], :))
+	vz = reinterpret(Float64, reshape(data[56:-1:49, :], :))
+	mass = reinterpret(Float64, reshape(data[64:-1:57, :], :))
+	return StructArray(
+		id = dm_id,
+		x = x,
+		y = y,
+		z = z,
+		vx = vx,
+		vy = vy,
+		vz = vz,
+		mass = mass,
+	)
+end
 
 function bswap_sa!(sa::StructArray)
-	@threads for name in propertynames(sa)
+	for name in propertynames(sa)
 		col = getproperty(sa, name)
 		@inbounds @simd for i in eachindex(col)
 			col[i] = bswap(col[i])

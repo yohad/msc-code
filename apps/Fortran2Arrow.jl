@@ -1,15 +1,13 @@
 # Here we transform the fortran files to apache arrow files for quicker loading
-
+module Fortran2Arrow
 include("../lib/Fortran.jl")
 using .Fortran
 
 using Arrow, StructArrays
-using Comonicon: @main
 using Base.Threads
 using ProgressMeter
 
-@main function main(sim_id::Int = 19)
-	println("Translating Files for Simulation $sim_id")
+function convert(sim_id::Int = 19)
 	aexp_range = get_aexp_list(sim_id)
 
 	simpath = joinpath("cache", "vela_$(lpad(sim_id, 2, "0"))")
@@ -20,6 +18,9 @@ using ProgressMeter
 	# Star Files
 	starpath = joinpath(simpath, "star")
 	mkpath(starpath)
+
+	dmpath = joinpath(simpath, "dm")
+	mkpath(dmpath)
 
 	p = Progress(length(aexp_range))
 	@threads for aexp in aexp_range
@@ -36,5 +37,12 @@ using ProgressMeter
 			sa = load_fortran_star(sim_id, aexp)
 			Arrow.write(star_output, sa)
 		end
+
+		dm_output = joinpath(dmpath, "$(rpad(aexp, 6, "0")).arrow")
+		if !isfile(dm_output)
+			sa = load_fortran_dm(sim_id, aexp)
+			Arrow.write(dm_output, sa)
+		end
 	end
+end
 end
