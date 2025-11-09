@@ -1,31 +1,43 @@
 module Tides
-export tidal_tensor
+export tidal_tensor, locate_cell
 include("../lib/Catalogs.jl")
 using .Catalogs
 
 include("../lib/SpiralIndices.jl")
 using .SpiralIndices
 
-using DataFrames
+include("../lib/Utils.jl")
+using .Utils
+
+using DataFrames, Arrow, CSV
 using ProgressMeter
 using LinearAlgebra
 
+
 function locate_cell(point, cells)
 	xcol, ycol, zcol, sizecol = cells.x, cells.y, cells.z, cells.cell_size
-	for i in eachindex(xcol)
+
+	N = nrow(cells)
+	n::Int = floor(sqrt(N))
+	ds = [
+		norm([cell.x - point[1], cell.y - point[2], cell.z - point[3]]) for cell in eachrow(cells[n:n:N, :])
+	]
+	start_ind::Int = argmin(ds) * n
+
+	@inbounds for i in SpiralIndex(start_ind, nrow(cells))
 		dx = abs(xcol[i] - point[1])
 		dy = abs(ycol[i] - point[2])
 		dz = abs(zcol[i] - point[3])
 		if max(dx, dy, dz) <= (sizecol[i] / 2000 * 1.001)
-			return i, cells[i, :]
+			return cells[i, :]
 		end
 	end
-	println('\n', point)
-	return missing
+	error("point outside of every cell")
 end
 
 function tidal_tensor(point, gas)
-	ind, center = locate_cell(point, gas)
+	center = locate_cell(point, gas)
+	ind = rownumber(center)
 	center_pos = [center.x, center.y, center.z]
 	h = center.cell_size / 1000
 	m = minimum(gas.cell_size) / 1000
@@ -90,6 +102,36 @@ function hessian(grid_0, h)
 	end
 
 	return grid_2
+end
+
+function follow(sim_id, star_id = 555813376)
+	l = []
+	as = []
+	@showprogress for aexp in get_aexp_range(sim_id)
+		filepath = joinpath(datapath(sim_id), "orbits/$aexp.arrow")
+		if !isfile(filepath)
+			continue
+		end
+		df_tracers = DataFrame(Arrow.Table(filepath))
+		if star_id ∉ df_tracers.star_id
+			continue
+		end
+		row = df_tracers[df_tracers.star_id .== star_id, :] |> first
+		p = [row.x row.y row.z]
+		gas = load_gas_data(sim_id, aexp)
+		tidal = tidal_tensor(p, gas)
+		push!(l, sort(eigvals(tidal)))
+		push!(as, aexp)
+	end
+
+	l1, l2, l3 = [[x[i] for x in l] for i in 1:3]
+	df = DataFrame(aexp = as, T1 = l1, T2 = l2, T3 = l3)
+	sort(df, :aexp)
+	
+	filepath = joinpath(datapath(sim_id), "$star_id.csv")
+	CSV.write(filepath, df)
+
+	df
 end
 
 end
