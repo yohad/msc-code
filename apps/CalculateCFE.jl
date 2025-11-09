@@ -1,89 +1,142 @@
-using CSV
-using DataFrames
-using Unitful
-using UnitfulAstro
+# Here we calculate the CFE for the long lived clumps
+module CalculateCFE
+using CSV, DataFrames
+using Unitful, UnitfulAstro
 using ProgressMeter
 using Base.Threads
+using CairoMakie, LaTeXStrings
 
 include("../lib/Catalogs.jl")
 using .Catalogs
 
 include("../lib/CFE.jl")
-using .CFE
+include("IdentifyClumps.jl")
+include("../lib/Utils.jl")
+using .Utils
 
 include("../lib/Cosmology.jl")
 using .Cosmology
 
-sim_id = 7
-filepath = joinpath(
-	"data",
-	"vela_$(lpad(sim_id, 2, "0"))",
-	"clump_temperature.csv",
-)
-df_temperature = CSV.read(filepath, DataFrame)
+using ProgressMeter
 
-matlab = load_matlab_catalog(7)
-clumps = filter(row -> row.id ∈ df_temperature.id, matlab)
-peak_SFR = combine(groupby(clumps, :id)) do sdf
-	sdf[argmax(sdf.SFR), :]
-end
+function get_peak_region(df::AbstractDataFrame)
+	idx_max = argmax(df.SFR)
+	SFR_max = df[idx_max, :SFR]
 
-begin
-	df = leftjoin(peak_SFR, df_temperature, on = :id)
-	df.temperature_mass .*= u"K"
-	df.temperature_volume .*= u"K"
-	df.gas_mass .*= u"Msun"
-	df.stellar_mass .*= u"Msun"
-	df.radius .*= u"kpc"
-	df.sSFR ./= u"Myr"
-end
-
-df.sfe = Vector{Float64}(undef, nrow(df))
-df.f_bound = Vector{Float64}(undef, nrow(df))
-df.f_cce = Vector{Float64}(undef, nrow(df))
-df.CFE = Vector{Float64}(undef, nrow(df))
-
-
-
-for row in eachrow(df)
-	sdf = matlab[matlab.id .== row.id, :]
-
-	peak_ind = argmax(sdf.SFR)
-	peak_row = sdf[peak_ind, :]
-
-	start_ind = peak_ind
-	while start_ind >= 2
-		current = sdf[start_ind, :]
-		if current.SFR < 0.5*peak_row.SFR
+	idx_start = max(idx_max-1, 1)
+	for i in idx_start:-1:1
+		if (df[i, :SFR] < 0.1*SFR_max) || ismissing(df[i, :temperature])
 			break
 		end
-		start_ind -= 1
+
+		idx_start = i
 	end
 
-	end_ind = peak_ind
-	while end_ind <= nrow(sdf) - 1
-		current = sdf[end_ind, :]
-		if current.SFR < 0.5*peak_row.SFR
+	idx_end = min(idx_max+1, nrow(df))
+	for i in idx_end:nrow(df)
+		if (df[i, :SFR] < 0.1*SFR_max) || ismissing(df[i, :temperature])
 			break
 		end
-		end_ind += 1
-	end
-	peak_region = sdf[start_ind:end_ind, :]
-	t_view = z2t(minimum(peak_region.z)) - z2t(maximum(peak_region.z))
 
-	row[[:sfe, :f_bound, :f_cce, :CFE]] =
-		cfe(
-			row.temperature_mass,
+		idx_end = i
+	end
+
+	df[idx_start:idx_end, :]
+end
+
+function plot_peak_region(df::AbstractDataFrame)
+	peak = get_peak_region(df)
+
+	fig = Figure()
+	ax1 = Axis(
+		fig[1, 1],
+		xreversed = true,
+		xlabel = L"z",
+		ylabel = L"M_\odot",
+		yscale = log10,
+	)
+	ax2 = Axis(
+		fig[1, 1],
+		xreversed = true,
+		xlabel = L"z",
+		ylabel = L"\mathrm{SFR} [M_\odot \mathrm{yr}^{-1}]",
+	)
+	lines!(ax1, df.z, df.gas_mass, label = L"M_g")
+	lines!(ax1, df.z, df.stellar_mass, label = L"M_*")
+	lines!(ax2, df.z, df.SFR, color = :black, label = "SFR")
+	axislegend(ax1)
+
+	z_min, z_max = minimum(peak.z), maximum(peak.z)
+	vlines!(ax2, [z_min, z_max], color = :black)
+
+	ax2.yaxisposition = :right
+	ax2.yticklabelalign = (:left, :center)
+	ax2.xticklabelsvisible = false
+	ax2.xticklabelsvisible = false
+	ax2.xlabelvisible = false
+
+	linkxaxes!(ax1, ax2)
+
+	fig
+end
+
+function calculate_cfe(sim_id)
+	clumps = IdentifyClumps.load_candidates(sim_id)
+
+	gdf = groupby(clumps, :id)
+	p = Progress(length(gdf), desc = "Calculating CFE")
+	df = combine(gdf) do sdf
+		next!(p)
+		row = sdf[argmax(sdf.SFR), :]
+		peak_region = get_peak_region(sdf)
+		t_max, t_min = Cosmology.z2t.(extrema(peak_region.z))
+		t_view = t_max - t_min |> u"Myr"
+		SFE, f_bound, f_cce, Γ = CFE.cfe(
+			row.temperature * u"K",
 			row.alpha,
-			row.gas_mass,
-			row.stellar_mass,
-			row.radius,
-			row.sSFR,
+			row.gas_mass * u"Msun",
+			row.stellar_mass * u"Msun",
+			row.radius * u"kpc",
+			row.sSFR * u"Gyr^-1",
 			t_view,
 		)
+
+		out = DataFrame(row)
+		out.SFE = [SFE]
+		out.f_bound = [f_bound]
+		out.f_cce = [f_cce]
+		out.CFE = [Γ]
+
+		out
+	end
+
+	filepath = joinpath(datapath(sim_id), "cfe.csv")
+	save(filepath, df)
+
+	df
 end
 
-CSV.write(
-	"data/vela_07/cfe.csv",
-	df[!, [:id, :sfe, :f_bound, :f_cce, :CFE]],
-)
+function load_cfe(sim_id)
+	filepath = joinpath(datapath(sim_id), "cfe.csv")
+	DataFrame(CSV.File(filepath))
+end
+
+function vela_sfe(sim_id)
+	clumps = IdentifyClumps.load_candidates(sim_id)
+	df_VELA = combine(groupby(clumps, :id)) do sdf
+		peak_region = get_peak_region(sdf)
+		SFE_VELA =
+			(
+				maximum(peak_region.stellar_mass) -
+				first(peak_region).stellar_mass
+			) / maximum(peak_region.gas_mass)
+
+		DataFrame(id = sdf.id[1], SFE_VELA = SFE_VELA)
+	end
+
+	df_cfe = load_cfe(sim_id)
+	leftjoin!(df_cfe, df_VELA, on = :id)
+
+	df_cfe
+end
+end

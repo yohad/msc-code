@@ -1,11 +1,8 @@
 module CFE
 export cfe
 
-using Unitful
-using UnitfulAstro
-using PhysicalConstants.CODATA2022
-using Roots
-using Integrals
+using Unitful, UnitfulAstro, PhysicalConstants.CODATA2022
+using Roots, Integrals
 
 const SurfaceDensity = Quantity{<:Any, Unitful.𝐌*Unitful.𝐋^-2}
 
@@ -33,7 +30,7 @@ function sfe(
 		t_sn / 2 *
 		(1 + sqrt(1+4σ_g^2 * t_ff / (ϕ_fb * sSFR_ff * t_sn^2 * x)))
 
-	e_fb = ustrip(NoUnits, sSFR_ff / t_ff * t_fb)
+	e_fb = sSFR_ff / t_ff * t_fb |> Unitful.NoUnits
 
 	# Calculate radiation sfe
 	ϕ_trap = 0.2
@@ -41,13 +38,14 @@ function sfe(
 	ψ = 0.3u"m^2/s^3"
 	ϕ_P = 3
 	Σ_g = sqrt(2ρ_g * σ_g^2 / (π * G * ϕ_P))
-	Σ_g = max(Σ_g, 100u"Msun/pc^2")
-	e_rad = ustrip(NoUnits,
+	# Σ_g = max(Σ_g, 100u"Msun/pc^2")
+	e_rad =
 		2 * σ_SB / ϕ_trap / κ_0^2 / ψ / Σ_g^3 *
-		sqrt(1 + 2π * c * G * ϕ_trap * κ_0^2 * Σ_g^4 / σ_SB) - 1)
+		(sqrt(1 + 2π * c * G * ϕ_trap * κ_0^2 * Σ_g^4 / σ_SB) - 1) |>
+		Unitful.NoUnits
 
 	# Calculate linearly increasing sfe
-	e_inc = ustrip(NoUnits, sSFR_ff / t_ff * t_view)
+	e_inc = sSFR_ff / t_ff * t_view |> Unitful.NoUnits
 
 	# return the smallest sfe
 	e = min(e_core, e_inc, e_fb, e_rad)
@@ -59,7 +57,7 @@ function freefall_time(ρ::Unitful.Density)
 end
 
 function dpdx(M::Float64, b::Float64)
-	σ_ρ2 = ustrip(NoUnits, log(1 + 3b^2 * M^2))
+	σ_ρ2 = log(1 + 3b^2 * M^2) |> Unitful.NoUnits
 	mean_lnx = -σ_ρ2 / 2
 	func(x) =
 		exp(-((log(x) - mean_lnx)^2) / 2 / σ_ρ2) / sqrt(2π * σ_ρ2) / x
@@ -95,7 +93,7 @@ function cfe(
 	stellar_mass::Unitful.Mass,
 	radius::Unitful.Length,
 	sSFR::Unitful.Frequency,
-	t_view::Unitful.Time = 10u"Myr",
+	t_view::Unitful.Time;
 	b::Float64 = 0.5,
 	ϵ_core::Float64 = 0.5,
 	t_sn::Unitful.Time = 3u"Myr",
@@ -106,9 +104,9 @@ function cfe(
 
 	ρ = 3 * gas_mass / (4π * radius^3)
 	cs = sqrt(gamma * k_B * T / m_H)
-	M = ustrip(Unitful.NoUnits, σ_g / cs)
+	M = σ_g / cs |> Unitful.NoUnits
 
-	sSFRff = ustrip(Unitful.NoUnits, sSFR * freefall_time(ρ))
+	sSFRff = sSFR * freefall_time(ρ) |> Unitful.NoUnits
 	pdf = dpdx(M, b)
 	ϵ_loc(x) = sfe(x, σ_g, ρ, t_sn, sSFRff, ϵ_core, t_view)
 	γ(x) = ϵ_loc(x) / ϵ_core
