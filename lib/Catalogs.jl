@@ -2,6 +2,7 @@ module Catalogs
 export
 	load_gas_data,
 	load_star_data,
+	load_dm_data,
 	load_matlab_catalog,
 	load_disc_catalog,
 	load_clump_catalog,

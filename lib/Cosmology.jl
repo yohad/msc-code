@@ -7,7 +7,7 @@ using UnitfulAstro
 G = Unitful.G
 
 function freefall_time(ρ::Unitful.Density)
-	return uconvert(u"Myr", sqrt(3π / (32 * G * ρ)))
+	return sqrt(3π / (32 * G * ρ)) |> u"Myr"
 end
 
 function z2t(z::Number)
