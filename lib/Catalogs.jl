@@ -4,7 +4,7 @@ export
 	load_star_data,
 	load_dm_data,
 	load_matlab_catalog,
-	load_disc_catalog,
+	load_disk_catalog,
 	load_clump_catalog,
 	clump_temperatures,
 	get_aexp_range,
@@ -20,38 +20,41 @@ function clump_temperatures(sim_id::Int)
 		"vela_$(lpad(sim_id, 2, "0"))",
 		"clump_temperatures.csv",
 	)
-	return DataFrame(CSV.File(filepath))
+
+	DataFrame(CSV.File(filepath))
 end
 
 function load_gas_data(sim_id::Int, aexp::Float64)
-	return load_arrow_data(sim_id, aexp, "gas")
+	load_arrow_data(sim_id, aexp, "gas")
 end
 
 function load_star_data(sim_id::Int, aexp::Float64)
-	return load_arrow_data(sim_id, aexp, "star")
+	load_arrow_data(sim_id, aexp, "star")
 end
 
 function load_dm_data(sim_id::Int, aexp::Float64)
-	return load_arrow_data(sim_id, aexp, "dm")
+	load_arrow_data(sim_id, aexp, "dm")
 end
 
 function get_aexp_range(sim_id::Int)
-	dirpath = joinpath("cache", "vela_$(lpad(sim_id, 2, "0"))", "gas") #aexp is the same for all folders
+	dirpath = joinpath("cache", "vela_$(lpad(sim_id, 2, "0"))") #aexp is the same for all folders
 	files = readdir(dirpath)
 	aexp_range = [parse(Float64, f[1:6]) for f in files]
-	return sort(aexp_range)
+
+	sort(aexp_range)
 end
 
 function load_arrow_data(sim_id::Int, aexp::Float64, type::String)
-	dirpath = joinpath("cache", "vela_$(lpad(sim_id, 2, "0"))", type)
+	dirpath = joinpath("cache", "vela_$(lpad(sim_id, 2, "0"))")
 	files = readdir(dirpath)
 	aexp_range = [parse(Float64, f[1:6]) for f in files]
 	aexp = aexp_range[argmin(abs.(aexp_range .- aexp))]
-	filepath = joinpath(dirpath, "$(rpad(aexp, 6, "0")).arrow")
-	return DataFrame(Arrow.Table(filepath))
+	filepath = joinpath(dirpath, "$(rpad(aexp, 6, "0"))", "$type.arrow")
+
+	DataFrame(Arrow.Table(filepath))
 end
 
-function load_disc_catalog(sim_id::Integer)
+function load_disk_catalog(sim_id::Integer)
 	base_path = "/sci/archive/dekel/lab_share/VELA/gen3/thin/analysis/galaxy_inputs"
 	sim_dir = "VELA_v2_$(lpad(sim_id, 2, '0'))"
 	catalog_path =
@@ -78,7 +81,8 @@ function load_disc_catalog(sim_id::Integer)
 		header = colnames,
 		skipto = 2,
 	)
-	return df
+
+	df
 end
 
 function clump_stars_filepath(sim_id, aexp, clump_id)
@@ -86,18 +90,23 @@ function clump_stars_filepath(sim_id, aexp, clump_id)
 	sim_dir = "VELA_v2_$(lpad(sim_id, 2, '0'))_thresh_10_wide_FWHM_2.50"
 	catalog_folder = joinpath(base_path, sim_dir, sim_dir, "clump_stars")
 
-	clumps_files =
-		filter(
-			name -> occursin("clump$(lpad(clump_id, 5, "0"))", name),
-			readdir(catalog_folder),
-		)
-	aexp_range = [parse(Float64, s[2:7]) for s in clumps_files]
-	filename = clumps_files[argmin(abs.(aexp_range .- aexp))]
-	filepath = joinpath(catalog_folder, filename)
-
+	filenames = readdir(catalog_folder)
+	aexp_range = get_aexp_range(sim_id)
+	aexp = aexp_range[argmin(abs.(aexp_range .- aexp))]
+	filter!(
+		s ->
+			occursin(string(aexp), s) &&
+			occursin("clump$(lpad(clump_id, 5, "0"))", s),
+		filenames,
+	)
+	if isempty(filenames)
+		error("Clump doesn't exists in this snapshot")
+	end
+	filepath = joinpath(catalog_folder, filenames[1])
 
 	return filepath
 end
+
 function load_clump_stars(sim_id, aexp, clump_id)
 	filepath = clump_stars_filepath(sim_id, aexp, clump_id)
 	colnames = [

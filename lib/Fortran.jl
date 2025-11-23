@@ -2,56 +2,8 @@ module Fortran
 export load_fortran_gas, load_fortran_star, load_fortran_dm, get_aexp_list
 
 using Printf
-using Base.Threads
-using Mmap
 using StructArrays
 
-struct StarData
-	padding_1::Float32
-	id::UInt32
-	x::Float64
-	y::Float64
-	z::Float64
-	vx::Float64
-	vy::Float64
-	vz::Float64
-	mass::Float64
-	init_mass::Float64
-	age::Float32
-	SNI::Float32
-	SNII::Float32
-	padding_2::Float32
-end
-
-struct GasData
-	padding_1::Float32
-	cell_size::Float32
-	x::Float32
-	y::Float32
-	z::Float32
-	vx::Float32
-	vy::Float32
-	vz::Float32
-	density::Float32
-	temperature::Float32
-	SNI::Float32
-	SNII::Float32
-	potential::Float32
-	padding_2::Float32
-end
-
-struct DMData
-	padding_1::Float32
-	id::UInt32
-	x::Float64
-	y::Float64
-	z::Float64
-	vx::Float64
-	vy::Float64
-	vz::Float64
-	mass::Float64
-	padding_2::Float32
-end
 
 function get_aexp_list(sim_id::Integer)
 	base_path = "/sci/home/nmandelker/VELA_PT_files/gen3/thin/analysis/clump_finder_test"
@@ -107,11 +59,36 @@ end
 
 function load_fortran_gas(sim_id::Integer, aexp::Float64)
 	filepath = PT_gas_path(sim_id, aexp)
-	io = open(filepath, "r")
-	n = filesize(io) ÷ sizeof(GasData)
-	rows = Mmap.mmap(io, Vector{GasData}, n)
-	sa = StructArray(rows)
-	return fix_PT_data(sa)
+	raw = read(filepath)
+	nbytes = 48 + 8
+	N = length(raw) ÷ nbytes
+	data = reshape(raw, nbytes, N)
+	side_length = reinterpret(Float32, reshape(data[8:-1:5, :], :))
+	x = reinterpret(Float32, reshape(data[12:-1:9, :], :))
+	y = reinterpret(Float32, reshape(data[16:-1:13, :], :))
+	z = reinterpret(Float32, reshape(data[20:-1:17, :], :))
+	vx = reinterpret(Float32, reshape(data[24:-1:21, :], :))
+	vy = reinterpret(Float32, reshape(data[28:-1:25, :], :))
+	vz = reinterpret(Float32, reshape(data[32:-1:29, :], :))
+	density = reinterpret(Float32, reshape(data[36:-1:33, :], :))
+	temperature = reinterpret(Float32, reshape(data[40:-1:37, :], :))
+	SNI = reinterpret(Float32, reshape(data[44:-1:41, :], :))
+	SNII = reinterpret(Float32, reshape(data[48:-1:45, :], :))
+	potential = reinterpret(Float32, reshape(data[52:-1:49, :], :))
+	return StructArray(
+		side_length = side_length,
+		x = x,
+		y = y,
+		z = z,
+		vx = vx,
+		vy = vy,
+		vz = vz,
+		density = density,
+		temperature = temperature,
+		SNI = SNI,
+		SNII = SNII,
+		potential = potential,
+	)
 end
 
 function fix_PT_data(sa::StructArray)
@@ -124,12 +101,38 @@ function fix_PT_data(sa::StructArray)
 end
 
 function load_fortran_star(sim_id::Integer, aexp::Float64)
-	filepath = PT_gas_path(sim_id, aexp)
-	io = open(filepath, "r")
-	n = filesize(io) ÷ sizeof(StarData)
-	rows = Mmap.mmap(io, Vector{StarData}, n)
-	sa = StructArray(rows)
-	return fix_PT_data(sa)
+	filepath = PT_star_path(sim_id, aexp)
+	raw = read(filepath)
+	nbytes = 80 + 8
+	N = length(raw) ÷ nbytes
+	data = reshape(raw, nbytes, N)
+
+	star_id = reinterpret(Int32, reshape(data[8:-1:5, :], :))
+	x = reinterpret(Float64, reshape(data[16:-1:9, :], :))
+	y = reinterpret(Float64, reshape(data[24:-1:17, :], :))
+	z = reinterpret(Float64, reshape(data[32:-1:25, :], :))
+	vx = reinterpret(Float64, reshape(data[40:-1:33, :], :))
+	vy = reinterpret(Float64, reshape(data[48:-1:41, :], :))
+	vz = reinterpret(Float64, reshape(data[56:-1:49, :], :))
+	mass = reinterpret(Float64, reshape(data[64:-1:57, :], :))
+	init_mass = reinterpret(Float64, reshape(data[72:-1:65, :], :))
+	age = reinterpret(Float32, reshape(data[76:-1:73, :], :))
+	SNI = reinterpret(Float32, reshape(data[80:-1:77, :], :))
+	SNII = reinterpret(Float32, reshape(data[84:-1:81, :], :))
+	return StructArray(
+		id = star_id,
+		x = x,
+		y = y,
+		z = z,
+		vx = vx,
+		vy = vy,
+		vz = vz,
+		mass = mass,
+		init_mass = init_mass,
+		age = age,
+		SNI = SNI,
+		SNII = SNII,
+	)
 end
 
 function load_fortran_dm(sim_id::Integer, aexp::Float64)
