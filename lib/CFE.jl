@@ -1,16 +1,16 @@
 module CFE
 export cfe
 
-using Unitful, UnitfulAstro, PhysicalConstants.CODATA2022
+using Unitful, UnitfulAstro
 using Roots, Integrals
 
 const SurfaceDensity = Quantity{<:Any, Unitful.𝐌*Unitful.𝐋^-2}
 
-m_H = ProtonMass
+m_H = Unitful.mp
 G = Unitful.G
-k_B = BoltzmannConstant
-σ_SB = StefanBoltzmannConstant
-c = SpeedOfLightInVacuum
+k_B = Unitful.k
+σ_SB = Unitful.σ
+c = Unitful.c
 
 function sfe(
 	x::Float64,
