@@ -26,8 +26,8 @@ function get_pot_diff(p1, p2, sim_id, aexp)
 	pot1::Float64 = 0.0
 	pot2::Float64 = 0.0
 
-	@showprogress desc="Gas (aₑₓₚ=$aexp)" for cell in %eachrow(gas)
-		M_tmp = cell.density * cell.cell_size^3 * 0.03363 # Msun
+	@showprogress desc="Gas (aₑₓₚ=$aexp)" for cell in eachrow(gas)
+		M_tmp = cell.density * cell.side_length^3 * 0.03363 # Msun
 		if rownumber(cell) != ind1
 			r1 = norm([
 				cell.x - cell1.x,
@@ -94,7 +94,7 @@ function main()
 	rs = []
 	p1 = [1 1 1] / sqrt(3) # 1kpc away from center
 	p2 = [-1 -1 -1] / sqrt(3)
-	aexps = LinRange(0.25, 0.5, 20)
+	aexps = LinRange(0.25, 0.5, 5)
 	for aexp in aexps
 		ratio = get_pot_diff(p1, p2, 7, aexp)
 		push!(rs, ustrip(u"km^2/s^2", ratio))
