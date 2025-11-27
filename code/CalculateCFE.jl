@@ -6,15 +6,15 @@ using ProgressMeter
 using Base.Threads
 using CairoMakie, LaTeXStrings
 
-include("../lib/Catalogs.jl")
+include("Catalogs.jl")
 using .Catalogs
 
-include("../lib/CFE.jl")
+include("CFE.jl")
 include("IdentifyClumps.jl")
-include("../lib/Utils.jl")
+include("Utils.jl")
 using .Utils
 
-include("../lib/Cosmology.jl")
+include("Cosmology.jl")
 using .Cosmology
 
 using ProgressMeter

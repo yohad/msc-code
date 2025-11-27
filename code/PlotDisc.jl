@@ -1,7 +1,7 @@
-include("../lib/Catalogs.jl")
+include("Catalogs.jl")
 using .Catalogs
 
-include("../lib/Cosmology.jl")
+include("Cosmology.jl")
 using .Cosmology
 
 using ProgressMeter
@@ -30,7 +30,7 @@ function main()
 	sim_id = 7
 
 
-	disc = load_disc_catalog(sim_id)
+	disc = load_disk_catalog(sim_id)
 	sort!(disc, :aexp)
 
 	output = "figs/vela_$(lpad(sim_id, 2, "0"))/disc"
@@ -66,21 +66,21 @@ function plot_snapshot(sim_id, row, dirpath)
 		cell = gas[i, :]
 		# if any(
 		# 	abs.([cell.x, cell.y, cell.z]) .>
-		# 	L - cell.cell_size / 2000,
+		# 	L - cell.side_length / 2000,
 		# )
 		# 	continue
 		# end
 
-		x_min::Int = fld(L + cell.x - cell.cell_size / 2000, s) + 1
-		x_max::Int = fld(L + cell.x + cell.cell_size / 2000, s) + 1
-		y_min::Int = fld(L + cell.y - cell.cell_size / 2000, s) + 1
-		y_max::Int = fld(L + cell.y + cell.cell_size / 2000, s) + 1
+		x_min::Int = fld(L + cell.x - cell.side_length / 2000, s) + 1
+		x_max::Int = fld(L + cell.x + cell.side_length / 2000, s) + 1
+		y_min::Int = fld(L + cell.y - cell.side_length / 2000, s) + 1
+		y_max::Int = fld(L + cell.y + cell.side_length / 2000, s) + 1
 
 		if (x_min < 1) | (y_min < 1) | (x_max > N) | (y_max > N)
 			continue
 		end
 
-		m = (cell.density * 1000^3) * (cell.cell_size / 1000) * s^2
+		m = (cell.density * 1000^3) * (cell.side_length / 1000) * s^2
 		grid[x_min:x_max, y_min:y_max] .+= m
 	end
 	grid ./= (s * 1000)^2

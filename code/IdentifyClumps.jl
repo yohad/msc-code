@@ -4,13 +4,13 @@
 
 module IdentifyClumps
 
-include("../lib/Catalogs.jl")
+include("Catalogs.jl")
 using .Catalogs
 
-include("../lib/Cosmology.jl")
+include("Cosmology.jl")
 using .Cosmology
 
-include("../lib/Utils.jl")
+include("Utils.jl")
 using .Utils
 
 using Unitful, UnitfulAstro
@@ -62,7 +62,7 @@ function clump_temperature(clumps, sim_id::Int, aexp::Float64)
 	gas_position = Matrix(gas_data[!, [:x, :y, :z]])
 	gas_temperature = Matrix(gas_data[!, [:temperature]])
 	gas_density = Matrix(gas_data[!, [:density]])
-	gas_size = Matrix(gas_data[!, [:cell_size]])
+	gas_size = Matrix(gas_data[!, [:side_length]])
 
 	N = size(clumps, 1)
 	temperatures = Vector{Union{Missing, Float64}}(undef, N)

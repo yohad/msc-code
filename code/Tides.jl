@@ -1,12 +1,12 @@
 module Tides
 export tidal_tensor, locate_cell
-include("../lib/Catalogs.jl")
+include("Catalogs.jl")
 using .Catalogs
 
-include("../lib/SpiralIndices.jl")
+include("SpiralIndices.jl")
 using .SpiralIndices
 
-include("../lib/Utils.jl")
+include("Utils.jl")
 using .Utils
 
 using DataFrames, Arrow, CSV
@@ -15,7 +15,8 @@ using LinearAlgebra
 
 
 function locate_cell(point, cells)
-	xcol, ycol, zcol, sizecol = cells.x, cells.y, cells.z, cells.cell_size
+	xcol, ycol, zcol, sizecol =
+		cells.x, cells.y, cells.z, cells.side_length
 
 	N = nrow(cells)
 	n::Int = floor(sqrt(N))
@@ -39,8 +40,8 @@ function tidal_tensor(point, gas)
 	center = locate_cell(point, gas)
 	ind = rownumber(center)
 	center_pos = [center.x, center.y, center.z]
-	h = center.cell_size / 1000
-	m = minimum(gas.cell_size) / 1000
+	h = center.side_length / 1000
+	m = minimum(gas.side_length) / 1000
 	d = Int(h/m)
 	L = d * 5
 	grid = zeros(Int, L, L, L)
@@ -49,7 +50,7 @@ function tidal_tensor(point, gas)
 	box_top = center_pos .+ 2.5h
 	for i in SpiralIndex(ind, nrow(gas))
 		row = gas[i, :]
-		row_h = row.cell_size / 1000
+		row_h = row.side_length / 1000
 		row_pos = [row.x, row.y, row.z]
 		row_bot = row_pos .- row_h / 2
 		row_top = row_pos .+ row_h / 2
@@ -127,7 +128,7 @@ function follow(sim_id, star_id = 555813376)
 	l1, l2, l3 = [[x[i] for x in l] for i in 1:3]
 	df = DataFrame(aexp = as, T1 = l1, T2 = l2, T3 = l3)
 	sort(df, :aexp)
-	
+
 	filepath = joinpath(datapath(sim_id), "$star_id.csv")
 	CSV.write(filepath, df)
 

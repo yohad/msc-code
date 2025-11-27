@@ -1,6 +1,6 @@
 # Here we transform the fortran files to apache arrow files for quicker loading
 module Fortran2Arrow
-include("../lib/Fortran.jl")
+include("Fortran.jl")
 using .Fortran
 
 using Arrow, StructArrays

@@ -5,7 +5,7 @@ using CSV
 using LaTeXStrings
 using StatsBase
 
-include("../lib/Catalogs.jl")
+include("Catalogs.jl")
 using .Catalogs
 
 df = DataFrame(CSV.File("data/vela_07/clump_temperature.csv"))

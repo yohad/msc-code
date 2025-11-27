@@ -1,4 +1,4 @@
-include("../lib/Catalogs.jl")
+include("Catalogs.jl")
 using .Catalogs
 
 using CSV, DataFrames

@@ -5,10 +5,10 @@ using Statistics
 using LaTeXStrings
 using Unitful
 
-include("../lib/Cosmology.jl")
+include("Cosmology.jl")
 using .Cosmology
 
-include("../lib/Catalogs.jl")
+include("Catalogs.jl")
 using .Catalogs
 
 df = CSV.read("data/vela_07/cfe.csv", DataFrame)

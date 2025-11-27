@@ -1,11 +1,11 @@
 module TestPotential
-include("../lib/Catalogs.jl")
+include("Catalogs.jl")
 using .Catalogs
 
-include("../lib/Tides.jl")
+include("Tides.jl")
 using .Tides
 
-include("../lib/Fortran.jl")
+include("Fortran.jl")
 using .Fortran
 
 using LinearAlgebra
