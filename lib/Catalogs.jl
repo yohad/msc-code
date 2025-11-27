@@ -91,6 +91,7 @@ function clump_stars_filepath(sim_id, aexp, clump_id)
 	catalog_folder = joinpath(base_path, sim_dir, sim_dir, "clump_stars")
 
 	filenames = readdir(catalog_folder)
+	filter!(f -> occursin("final", f), filenames)
 	aexp_range = get_aexp_range(sim_id)
 	aexp = aexp_range[argmin(abs.(aexp_range .- aexp))]
 	filter!(
